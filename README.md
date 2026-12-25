@@ -2,7 +2,9 @@
 
 **A robot can move and reach the network, but it has stopped receiving object-detection results. Where is the failure?**
 
-I'm a robotics engineer, and I built this lab around that question. It simulates a fleet of 50 warehouse robots, the AI data centre behind them, and a second robot that inspects the racks. The robots send camera frames to a shared GPU inference service in the data centre. You solve ten cases with ordinary network checks, and each case ends with a rule you can use on a real network.
+**[Open the live lab](https://hussainzia.github.io/roborack-lab/)**
+
+I'm a mechatronics engineering student working in robotics, and I built this lab around that question. It simulates a fleet of 50 warehouse robots, the AI data centre behind them, and a second robot that inspects the racks. The robots send camera frames to a shared GPU inference service in the data centre. You solve ten cases with ordinary network checks, and each case ends with a rule you can use on a real network.
 
 ## If you have two minutes
 
@@ -219,6 +221,7 @@ roborack-lab/
 │   ├── guide.js          troubleshooter for real problems
 │   └── main.js           navigation
 ├── tests/engine.test.js
+├── .github/workflows/tests.yml
 ├── docs/
 │   ├── technical-notes.md
 │   └── test-checklist.md
@@ -228,13 +231,17 @@ roborack-lab/
 └── README.md
 ```
 
-With Node 18 or later you can run the logic tests with `node --test`. For the interface, use the [manual test checklist](docs/test-checklist.md).
+With Node 18 or later you can run the logic tests with `node --test`. GitHub runs them on every push. For the interface, use the [manual test checklist](docs/test-checklist.md).
 
 ## Limits
 
 I kept the model small so that each fault stays readable. It has one access point, one router, one firewall and one load balancer, so each of those is a single point of failure. The access point uses an access port with one SSID. In production I would use a trunk and manage it in VLAN 30. Wi-Fi security, spanning tree and IPv6 are not modelled. Each case has one fault, and real incidents can have more. The troubleshooter gives a likely area to look at, not a certain diagnosis.
 
 Design assumptions and sources are in the [technical notes](docs/technical-notes.md). Before real work, use the service manual and compatibility list for your exact hardware.
+
+## Author
+
+**Hussain Zia**, Mechatronics Engineering student, Bahria University, Karachi. [GitHub](https://github.com/hussainzia), [website](https://hussainzia.github.io/), [LinkedIn](https://www.linkedin.com/in/hussain-zia-24470a265)
 
 ## Licence
 
