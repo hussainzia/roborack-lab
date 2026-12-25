@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoboRack Lab: find out why the robot went blind</title>
+<meta name="description" content="A browser simulation of the network and servers behind a warehouse robot fleet. Solve ten network cases, then use the same method on a real problem.">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23ffd23f'/%3E%3Cpath d='M6 9h20v5H6zM6 18h20v5H6z' fill='%2314242e'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the lab</a>
+<header class="top">
+  <div class="brand"><span class="tape">RoboRack Lab</span></div>
+  <nav aria-label="Sections">
+    <button type="button" data-view="lab" aria-current="page">Network lab</button>
+    <button type="button" data-view="addressing">Addressing</button>
+    <button type="button" data-view="rack">Rack and maintenance</button>
+    <button type="button" data-view="cabling">Cabling</button>
+    <button type="button" data-view="inspect">Inspection robot</button>
+    <button type="button" data-view="guide">Fix a real problem</button>
+    <button type="button" data-view="about">About this project</button>
+  </nav>
+  <p class="simnote">A simulation</p>
+</header>
+
+<main id="main">
+
+<!-- NETWORK LAB -->
+<section id="view-lab" class="view">
+  <div class="hero">
+    <div>
+      <h1>The robot can move and reach the network, but it has stopped receiving object detections. Where is the failure?</h1>
+      <p class="lede">Robot 07 moves pallets from the receiving dock to storage. It needs the GPU service in the data centre to find each pallet and see whether a storage bay is empty. When detections stop, pallets pile up at the dock.</p>
+      <div class="jobs">
+        <div><h2>The robot does this itself</h2><ul><li>Drives and finds its way</li><li>Slows down and stops for people and obstacles</li><li>Emergency stop</li></ul></div>
+        <div><h2>It needs the data centre for this</h2><ul><li>Finding the pallet and its fork pockets</li><li>Checking that the storage bay is empty</li></ul></div>
+      </div>
+      <p>Your job is to find out why detections stopped. There are ten cases, and each one teaches a rule you can use on a real network. A second robot inspects the racks in the data centre and brings you evidence.</p>
+      <div class="row"><button type="button" data-open="inspect">Meet the inspection robot</button><button type="button" data-open="about">About this project</button></div>
+    </div>
+    <figure class="feed">
+      <svg id="scene" viewBox="0 0 400 240" role="img" aria-label="Robot 07 camera view"></svg>
+      <figcaption>
+        <span><b>Robot 07 camera</b> <span id="feed-status"></span></span>
+        <span class="local">Motion and emergency stop: running on the robot</span>
+      </figcaption>
+    </figure>
+  </div>
+
+  <div class="board">
+    <div class="board-head">
+      <h2>Follow one camera request</h2>
+      <div class="phases" id="phases" role="group" aria-label="Choose an exchange"></div>
+    </div>
+    <div class="floor-wrap"><svg id="floor" viewBox="0 0 1200 120" role="img" aria-label="Warehouse floor from the receiving dock to storage"></svg><p id="job-status" aria-live="polite"></p></div>
+    <div class="topo-scroll" tabindex="0" aria-label="Network diagram, scrolls sideways on small screens"><svg id="topo" viewBox="0 0 1200 430" role="group" aria-label="Network topology"></svg></div>
+    <div class="trace">
+      <div class="trace-main" aria-live="polite">
+        <p class="count" id="trace-count"></p>
+        <h3 id="trace-title"></h3>
+        <p id="trace-text"></p>
+      </div>
+      <dl class="pkt" id="trace-pkt"></dl>
+      <div class="trace-btns">
+        <button type="button" id="prev">Back</button>
+        <button type="button" id="next">Next hop</button>
+        <button type="button" class="primary" id="send">Send camera request</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="casehead" id="casehead" hidden>
+    <div><h2 id="case-title"></h2><p id="ticket"></p></div>
+    <dl><div><dt>Time spent</dt><dd id="clock"></dd></div><div><dt>Pallets waiting</dt><dd id="late"></dd></div><div><dt>Causes that still fit</dt><dd id="fitcount"></dd></div></dl>
+  </div>
+
+  <div class="bench">
+    <section aria-labelledby="h-break">
+      <h2 id="h-break">Pick a case</h2>
+      <div id="faults" class="stack"></div>
+      <label class="tick"><input type="checkbox" id="show-names"> Show the fault names</label>
+      <button type="button" id="random">Give me a hidden case</button>
+      <button type="button" id="reset">Reset the network</button>
+    </section>
+    <section aria-labelledby="h-check" class="check">
+      <h2 id="h-check">Collect evidence</h2>
+      <p>Each check costs time. Before you run one, decide which causes it could rule out.</p>
+      <div id="tools" class="tools"></div>
+      <div class="hintbar"><button type="button" id="hint" disabled>What should I check next?</button><p id="hint-text" aria-live="polite"></p></div>
+      <div class="console" id="console" role="log" aria-label="Simulated diagnostic output" tabindex="0"></div>
+    </section>
+    <section aria-labelledby="h-fix">
+      <h2 id="h-fix">Decide, fix and prove it</h2>
+      <h3>1. Cross out what the evidence rules out</h3>
+      <div id="suspects" class="suspects"></div>
+      <form id="diagnose">
+        <h3><label for="cause">2. Name the root cause</label></h3>
+        <div class="row"><select id="cause"></select><button type="submit">Check my answer</button></div>
+      </form>
+      <p id="verdict" class="verdict" aria-live="polite"></p>
+      <button type="button" id="reveal" disabled>Reveal the answer</button>
+      <h3>3. Change one thing</h3>
+      <label for="fix-kind">What do you want to change?</label>
+      <select id="fix-kind"><option value="">Choose a change</option><option value="fix-dns">DNS record for the service name</option><option value="fix-vlan">VLAN on the access point port</option><option value="fix-optic">Transceiver in R1</option><option value="fix-gpu">Restart the inference service</option><option value="fix-dhcp">Release leases held by tablets</option><option value="fix-fw">Allow robots to the VIP on TCP 443</option><option value="fix-mtu">MTU on the R1 port towards FW1</option><option value="fix-cert">Renew the certificate on LB1</option></select>
+      <div id="fixes">
+      <form id="fix-dns" hidden><label for="dns-ip">A record for inference.roborack.internal</label><div class="row"><input id="dns-ip" placeholder="IPv4 address" inputmode="decimal" autocomplete="off" spellcheck="false"><button type="submit">Save record</button></div></form>
+      <form id="fix-vlan" hidden><label for="vlan-sel">SW1 port Gi1/0/12</label><div class="row"><select id="vlan-sel"><option value="">Choose a VLAN</option><option value="10">10, Robots</option><option value="20">20, Servers</option><option value="30">30, Management</option></select><button type="submit">Apply VLAN</button></div></form>
+      <form id="fix-optic" hidden><label for="optic-sel">R1 port Te0/0/0</label><div class="row"><select id="optic-sel"><option value="">Choose a module</option><option value="LR">10GBASE-LR, 1310 nm</option><option value="SR">10GBASE-SR, 850 nm</option></select><button type="submit">Fit module</button></div></form>
+      <form id="fix-gpu" hidden><div class="row"><button type="button" data-restart="gpu1">Restart on gpu1</button><button type="button" data-restart="gpu2">Restart on gpu2</button></div></form>
+      <form id="fix-dhcp" hidden><button type="submit">Release tablet leases</button></form>
+      <form id="fix-fw" hidden><button type="submit">Apply the allow rule</button></form>
+      <form id="fix-mtu" hidden><label for="mtu-sel">MTU in bytes</label><div class="row"><select id="mtu-sel"><option value="">Choose an MTU</option><option>1280</option><option>1400</option><option>1500</option></select><button type="submit">Apply MTU</button></div></form>
+      <form id="fix-cert" hidden><button type="submit">Install a new certificate</button></form>
+      </div>
+      <p id="change-log" class="verdict" aria-live="polite"></p>
+      <h3>4. Prove that it works</h3>
+      <button type="button" class="primary" id="prove">Send six requests in a row</button>
+    </section>
+  </div>
+  <section id="debrief" class="debrief" aria-live="polite" hidden></section>
+
+  <section class="devices" aria-labelledby="h-dev">
+    <h2 id="h-dev">What each device does</h2>
+    <p>Select a device in the diagram or in this list.</p>
+    <div class="dev-wrap"><div id="dev-list" class="dev-list"></div><div id="dev-info" class="dev-info" aria-live="polite"></div></div>
+  </section>
+
+  <aside class="guide" aria-label="Guided demo">
+    <ol id="guide-dots" aria-label="Progress"></ol>
+    <p id="guide-text" aria-live="polite"></p>
+    <p id="bar-status"></p>
+    <button type="button" id="guide-do"></button>
+  </aside>
+</section>
+
+<!-- ADDRESSING -->
+<section id="view-addressing" class="view" hidden>
+  <h1>Divide 10.40.0.0/24 into three subnets</h1>
+  <p class="lede">You need room for 50 robots, 20 servers and 10 management devices, and each subnet needs one address for its gateway. Blocks must not overlap. Any plan that works is accepted.</p>
+  <form id="plan-form">
+    <div class="plan-grid" id="plan-grid"></div>
+    <div class="row"><button type="submit" class="primary">Check my plan</button><button type="button" id="plan-clear">Clear</button></div>
+  </form>
+  <figure class="strip"><div id="strip" role="img"></div><div class="ticks" aria-hidden="true"><span>.0</span><span>.64</span><span>.128</span><span>.192</span><span>.255</span></div><figcaption id="strip-cap">The 256 addresses in 10.40.0.0/24. Your blocks appear here as you type.</figcaption></figure>
+  <p id="plan-result" class="verdict" aria-live="polite"></p>
+
+  <details id="ref"><summary>Show the plan this lab uses</summary>
+    <div class="table-wrap"><table id="plan-table"></table></div>
+    <p>10.40.0.112 to 10.40.0.255 stays free for growth.</p>
+    <h3>How I worked out the robot subnet</h3>
+    <ol class="calc">
+      <li>50 robots plus 1 gateway need 51 usable addresses.</li>
+      <li>Five host bits give 2<sup>5</sup> − 2 = 30 usable addresses, which is too few. Six give 2<sup>6</sup> − 2 = 62, which is enough.</li>
+      <li>An IPv4 address has 32 bits, so the prefix is 32 − 6 = /26.</li>
+      <li>In the last octet, two network bits are set: 128 + 64 = 192. The mask is 255.255.255.192.</li>
+      <li>The block size is 256 − 192 = 64, so /26 blocks start at .0, .64, .128 and .192. I use the first one.</li>
+      <li>The network address is .0 and the broadcast address is .63. Usable addresses run from .1 to .62, and the gateway takes .1.</li>
+    </ol>
+  </details>
+
+  <h2>Who gets which address</h2>
+  <p>Robots get DHCP leases. Everything the network depends on has a documented address that does not change.</p>
+  <div class="table-wrap"><table id="ledger"></table></div>
+
+  <h2>How a robot reaches a DHCP server in another VLAN</h2>
+  <div class="two">
+    <div>
+      <p>A new robot has no address, so it broadcasts. Routers do not forward broadcasts, and the DHCP server is in VLAN 20. The relay on R1 solves this. It receives the broadcast on the VLAN 10 interface, writes 10.40.0.1 in the giaddr field and sends the message to 10.40.0.66 as unicast. The server uses giaddr to choose the robot pool.</p>
+      <p>R1 also does the inter-VLAN routing. Each VLAN has one routed interface there, and that interface address is the gateway for the subnet. FW1 runs in transparent mode, so it filters the traffic without being a gateway.</p>
+      <button type="button" class="primary" id="goto-dhcp">Trace the DHCP exchange</button>
+    </div>
+    <pre aria-label="Example router configuration"><code>! Example only, Cisco IOS XE style
+interface BDI10
+ description Robots gateway
+ ip address 10.40.0.1 255.255.255.192
+ ip helper-address 10.40.0.66
+!
+interface BDI20
+ description Servers gateway
+ ip address 10.40.0.65 255.255.255.224
+!
+interface BDI30
+ description Management gateway
+ ip address 10.40.0.97 255.255.255.240</code></pre>
+  </div>
+</section>
+
+<!-- RACK -->
+<section id="view-rack" class="view" hidden>
+  <h1>Inside an inference server</h1>
+  <p class="lede">This is a made-up 2U server with two accelerators, seen from above with the lid off. Select a part to see what it does for a camera frame.</p>
+  <div class="two rackview"><div class="chassis" id="chassis" role="group" aria-label="Server parts, front of the server on the left"></div><div id="part-info" class="dev-info" aria-live="polite"></div></div>
+
+  <h2>Maintenance on gpu1</h2>
+  <p>Work through the steps in order. The plan changes with the hardware you choose, so check whether a part is hot-swappable before you touch it. This view shares its servers with the network lab.</p>
+  <div class="phases" id="scen-tabs" role="group" aria-label="Maintenance scenario"></div>
+  <div id="scenario"></div>
+</section>
+
+<!-- CABLING -->
+<section id="view-cabling" class="view" hidden>
+  <h1>Equip three links</h1>
+  <p class="lede">Choose the cable, connector and transceivers, then test the link. The rules use published reach figures. Always confirm them for your exact parts.</p>
+  <div id="links"></div>
+
+  <h2>Before you plug it in, compare both ends</h2>
+  <ol class="calc">
+    <li>Port shape: does the module or cable physically fit the port at each end?</li>
+    <li>Speed: do both ports and both modules support the target speed?</li>
+    <li>Optical standard: are both modules the same type, with the same wavelength? Bidirectional optics are the exception and come in matched pairs.</li>
+    <li>Fibre: does the fibre mode match the modules, and is the run within the rated reach with some margin?</li>
+    <li>Connector: do the type and polish match, and is transmit wired to receive?</li>
+    <li>Vendor support: is the part on the compatibility list for both devices?</li>
+    <li>After connecting: is the link up at the right speed, is receive power in range, and do the error counters stay at zero?</li>
+  </ol>
+
+  <h2>Connectors</h2>
+  <div class="connectors" id="connectors"></div>
+
+  <h2>Words that are easy to mix up</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Choice</th><th>First option</th><th>Second option</th></tr></thead>
+    <tbody>
+      <tr><th>Copper or fibre</th><td>Copper twisted pair can carry PoE, costs less and reaches up to 100 m.</td><td>Fibre goes further, ignores electrical noise and isolates the two rooms electrically. It carries no PoE.</td></tr>
+      <tr><th>Single-mode or multimode</th><td>Single-mode (OS2) has a core of about 9 µm and suits long runs. The jacket is usually yellow.</td><td>Multimode (OM3, OM4) has a 50 µm core and suits shorter runs inside a building. The jacket is usually aqua or violet.</td></tr>
+      <tr><th>SFP or SFP+</th><td>SFP modules normally run at up to 1 Gb/s.</td><td>SFP+ modules are the same size and run at 10 Gb/s. Some SFP+ ports also accept 1 Gb/s SFPs. Check the switch documentation.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>When MPO is the right connector</h2>
+  <p>Suppose the rack switches later need 100 Gb/s uplinks. Distance alone does not tell you which connector to buy. In each pair below the reach and fibre are the same, and the connector still changes.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Optic</th><th>Fibre</th><th>Rated reach</th><th>How it sends 100 Gb/s</th><th>Connector</th></tr></thead>
+    <tbody>
+      <tr><td>100GBASE-SR4</td><td>OM4 multimode</td><td>100 m</td><td>4 lanes on separate fibres, 8 of 12 in use</td><td><b>MPO-12</b></td></tr>
+      <tr><td>100G-SR1.2 BiDi</td><td>OM4 multimode</td><td>100 m</td><td>2 wavelengths on one fibre pair</td><td><b>LC duplex</b></td></tr>
+      <tr class="gap"><td>100G PSM4</td><td>OS2 single-mode</td><td>500 m</td><td>4 lanes on separate fibres, 8 of 12 in use</td><td><b>MPO-12</b></td></tr>
+      <tr><td>100GBASE-DR</td><td>OS2 single-mode</td><td>500 m</td><td>1 lane on one fibre pair</td><td><b>LC duplex</b></td></tr>
+    </tbody>
+  </table></div>
+  <p>The optic decides. Parallel optics need one fibre per lane in each direction, so they use MPO. Optics that put everything on one pair use LC. With MPO, also check the polarity of the trunk, the pinned or unpinned ends and the polish.</p>
+</section>
+
+<!-- INSPECTION ROBOT -->
+<section id="view-inspect" class="view" hidden>
+  <h1>A robot that inspects the AI data centre</h1>
+  <p class="lede">The inspection robot drives past every rack and looks for anything that differs from the plan. It brings evidence. An engineer decides what the evidence means and makes the repair.</p>
+  <div class="jobs">
+    <div><h2>What it does</h2><ul><li>Reads status lights and module labels</li><li>Measures the air going in and coming out</li><li>Compares each reading with the inventory</li><li>Asks a person when it is not sure</li></ul></div>
+    <div><h2>What it does not do</h2><ul><li>Touch, unplug or replace anything</li><li>See VLANs, DNS records or firewall rules</li><li>Decide the root cause</li></ul></div>
+  </div>
+  <h2>Choose a patrol</h2>
+  <div class="phases" id="patrols" role="group" aria-label="Patrol"></div>
+  <div class="aisle"><svg id="aisle" viewBox="0 0 1200 250" role="img" aria-label="Four racks and the inspection robot"></svg></div>
+  <ol class="loop" id="loop"></ol>
+  <div class="row"><button type="button" class="primary" id="patrol-go">Start the patrol</button><p id="patrol-msg" aria-live="polite"></p></div>
+  <div class="two patrol-out">
+    <div class="table-wrap"><table id="readings"></table></div>
+    <div id="triage" aria-live="polite"></div>
+  </div>
+  <h2>How the robot decides</h2>
+  <ol class="calc">
+    <li>It reads a light, label or temperature, and gives the reading a confidence between 0 and 1.</li>
+    <li>Below 0.80 it moves closer and reads again. If the second reading is still below 0.80, it asks a person. It does not guess.</li>
+    <li>It checks air going in against 18 to 27 °C, the range ASHRAE recommends.</li>
+    <li>It checks that a working server heats the air by at least 8 °C. A cool server with a green light is probably idle. That limit is my own value for this lab.</li>
+    <li>It reports only what differs, with the reading, so an engineer can judge it.</li>
+  </ol>
+  <p>The robot does this work on board. It can finish a patrol during a network failure and upload the report through its charging dock.</p>
+</section>
+
+<!-- REAL PROBLEMS -->
+<section id="view-guide" class="view" hidden>
+  <h1>Is something on your network not working?</h1>
+  <p class="lede">Answer one question at a time about your own device. Each question comes with the command to run. You end with a likely cause, what to do about it, and notes you can paste into a ticket.</p>
+  <div class="helper"><div id="ask" aria-live="polite"></div><div class="proved"><h2>What you know so far</h2><ol id="known"></ol><button type="button" id="copy-known">Copy as ticket notes</button> <button type="button" id="ask-restart">Start over</button><p id="copy-msg" aria-live="polite"></p></div></div>
+  <p>This helper covers a device that cannot use one service over a wired or wireless IPv4 network. Run checks only on equipment you are allowed to test.</p>
+
+  <h2>Symptoms that mislead people</h2>
+  <div class="table-wrap"><table id="mislead"></table></div>
+
+  <h2>The method behind every case</h2>
+  <ol class="calc" id="method"></ol>
+</section>
+
+<!-- ABOUT -->
+<section id="view-about" class="view" hidden>
+  <h1>One project, from robot to network to rack</h1>
+  <p class="lede">I'm a robotics engineer. Robots depend on networks and servers, so I built this project around that dependency. It asks what a robot fleet needs from an AI data centre, and how you find the fault when the link between them breaks.</p>
+
+  <h2>See it in two minutes</h2>
+  <ol class="calc tour">
+    <li><button type="button" data-open="lab" data-to=".board">Run the guided demo</button> A DNS fault stops the robot. Find it, fix it and prove the fix.</li>
+    <li><button type="button" data-open="lab" data-open-case="gray">Open the hardest case</button> The dashboard is green, but every second request fails.</li>
+    <li><button type="button" data-open="inspect">Send the inspection robot</button> It finds a server that has a green light and does no work.</li>
+    <li><button type="button" data-open="rack">Repair a server</button> The lab works out whether a part can be hot-swapped from the hardware you choose.</li>
+  </ol>
+
+  <h2>What it demonstrates</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Skill</th><th>What I built to show it</th><th>Look at it</th></tr></thead>
+    <tbody>
+      <tr><th>Robotics system design</th><td>Safety stays on the robot and shared AI runs in the data centre. A perception loop has a confidence limit and hands over to a person.</td><td><button type="button" data-open="inspect">Inspection robot</button></td></tr>
+      <tr><th>Networking</th><td>VLANs, inter-VLAN routing, DHCP relay, DNS, firewall policy, load balancing and MTU, all traced hop by hop.</td><td><button type="button" data-open="lab" data-to=".board">Network lab</button></td></tr>
+      <tr><th>IP address planning</th><td>Three subnets sized for 50 robots, 20 servers and 10 management devices, with a checker that accepts any valid plan.</td><td><button type="button" data-open="addressing">Addressing</button></td></tr>
+      <tr><th>Data centre hardware</th><td>Repair procedures for RAM, drives and power supplies that protect the running service.</td><td><button type="button" data-open="rack">Rack</button></td></tr>
+      <tr><th>Cabling and optics</th><td>Copper, fibre, connector and transceiver choices for three links, checked against published reach.</td><td><button type="button" data-open="cabling">Cabling</button></td></tr>
+      <tr><th>Fault diagnosis</th><td>Ten cases, evidence tracking, and a troubleshooter that works for real problems.</td><td><button type="button" data-open="guide">Troubleshooter</button></td></tr>
+      <tr><th>Software and testing</th><td>Plain JavaScript with no dependencies. The model is separate from the interface and has automated tests.</td><td>README and tests folder</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Decisions I can explain</h2>
+  <dl class="decisions">
+    <dt>Symptoms are calculated</dt><dd>A fault changes one setting in the model, and every tool reads that model. A wrong fix gives a new, sensible symptom. The hints come from the same model, so they always agree with it.</dd>
+    <dt>Emergency stop never uses the network</dt><dd>A network fault should cost time and never safety. The warehouse robot loses its detections and keeps its ability to stop.</dd>
+    <dt>The inspection robot thinks on board</dt><dd>It is most useful during an outage, so it must not depend on the service it is inspecting.</dd>
+    <dt>The robot reports and a person repairs</dt><dd>A wrong guess about a label could unplug a healthy server. Below the confidence limit, the robot asks.</dd>
+    <dt>Hot swap depends on the hardware</dt><dd>The same repair can be safe on one server and cause an outage on another, so the lab checks redundancy, bay type and power load first.</dd>
+  </dl>
+
+  <h2>What is real and what is simulated</h2>
+  <p>The subnet arithmetic, cable reach figures, protocols and commands follow published sources, listed in the technical notes. The robots, network, servers, readings and timings are simulated. I have not run this design on physical equipment. The next step would be to test the same faults on a small bench network with one real robot.</p>
+</section>
+</main>
+<footer><p>RoboRack Lab is a teaching simulation. No packets are sent and no hardware is connected. Device names, loads and timings are invented. It is an independent project and is not endorsed by CompTIA or any vendor.</p></footer>
+
+<script src="js/subnet.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/cases.js"></script>
+<script src="js/cabling.js"></script>
+<script src="js/maintenance.js"></script>
+<script src="js/topology.js"></script>
+<script src="js/floor.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/addressing.js"></script>
+<script src="js/rack.js"></script>
+<script src="js/links.js"></script>
+<script src="js/patrol.js"></script>
+<script src="js/inspector.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
